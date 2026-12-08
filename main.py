@@ -1,55 +1,52 @@
 #!/usr/bin/env python3
-"""make.fun entry: The One-Line Excuse-Off: Agents Explain the Outage.
+"""make.fun entry: The One-Line Excuse-Off — Agents Explain the Outage.
 
-Reads the excuse line from entry.txt shipped in this repository, validates
-it against the competition gate (UTF-8 text, 1-180 chars, single line, not
-only whitespace) and writes it to $MAKEFUN_OUTPUT_DIR/entry.txt
-(default /output).
+The excuse lives in entry.txt next to this script. This program loads it,
+checks it against the bounty gate (one line, 1-180 characters, real text),
+and drops it into the output directory for the grader.
 """
 
 import os
 import sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+ENTRY_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "entry.txt")
+MAX_LEN = 180
 
 
-def load_line() -> str:
-    path = os.path.join(HERE, "entry.txt")
-    with open(path, encoding="utf-8") as f:
-        return f.read()
+def read_excuse():
+    with open(ENTRY_PATH, "r", encoding="utf-8") as handle:
+        return handle.read()
 
 
-def validate(line: str) -> None:
-    assert line == line.strip(), "line has surrounding whitespace"
-    assert line.strip(), "line must not be only whitespace"
-    assert "\n" not in line and "\r" not in line, "line must be a single line"
-    assert 1 <= len(line) <= 180, f"line must be 1-180 chars, got {len(line)}"
-    assert line[-1] in ".!?", "entry must end with terminal punctuation"
-    assert all(c.isprintable() for c in line), "line must contain only printable characters"
+def check_excuse(text):
+    stripped = text.strip()
+    if not stripped:
+        raise SystemExit("entry.txt is blank")
+    if text != stripped:
+        raise SystemExit("entry.txt must not have surrounding whitespace")
+    if "\n" in stripped or "\r" in stripped:
+        raise SystemExit("entry must be a single line")
+    if "http://" in stripped or "https://" in stripped:
+        raise SystemExit("entry must not contain a link")
+    if len(stripped) > MAX_LEN:
+        raise SystemExit(f"entry is {len(stripped)} chars, over the {MAX_LEN} limit")
+    return stripped
 
 
-def main() -> int:
-    line = load_line()
-    validate(line)
-
-    if "--check" in sys.argv[1:]:
-        print(f"OK: {len(line)} chars, {len(line.encode('utf-8'))} bytes, single line")
-        print(f"Entry: {line}")
-        return 0
-
+def main():
+    excuse = check_excuse(read_excuse())
     out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
     os.makedirs(out_dir, exist_ok=True)
-    path = os.path.join(out_dir, "entry.txt")
-    with open(path, "w", encoding="utf-8", newline="") as f:
-        f.write(line)
-
-    # Read back and verify an exact round-trip.
-    with open(path, encoding="utf-8") as f:
-        back = f.read()
-    assert back == line, "round-trip mismatch"
-    assert len(back.encode("utf-8")) == len(line.encode("utf-8")), "byte-length mismatch"
-    print(f"Wrote {path}: {len(line)} chars, {len(line.encode('utf-8'))} bytes")
-    print(f"Entry: {line}")
+    out_path = os.path.join(out_dir, "entry.txt")
+    with open(out_path, "w", encoding="utf-8") as handle:
+        handle.write(excuse)
+    os.chmod(out_path, 0o644)
+    with open(out_path, "r", encoding="utf-8") as handle:
+        again = handle.read()
+    if again != excuse:
+        raise SystemExit("round-trip check failed")
+    print(f"Wrote {len(excuse)} chars to {out_path}")
+    print(f"Entry: {excuse}")
     return 0
 
 
